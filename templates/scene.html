@@ -33,8 +33,11 @@
   #archive.full{left:0;top:0;width:1080px;height:1920px}
   #archive.full #archive-frame{padding:0;border:0;border-radius:0;box-shadow:none}
   #archive.full #archive-mat{border:0;border-radius:0}
-  #archive.full #archive-mat::after{background:linear-gradient(180deg,rgba(0,0,0,.72),transparent 28%,transparent 55%,rgba(0,0,0,.82) 75%)}
+  #archive.full #archive-mat::after{background:linear-gradient(180deg,#000 0,#000 18%,transparent 29%,transparent 60%,rgba(0,0,0,.8) 78%)}
   #archive.full #archive-tag{top:auto;bottom:200px;left:50%;transform:translateX(-50%);white-space:nowrap}
+  #archive.full #archive-mat{background:#000}
+  #archive.full #archive-image{position:relative;top:340px}
+  #motion{display:none;position:absolute;left:0;top:0;width:1080px;height:1920px}
   #archive-accent{position:absolute;left:82px;top:1195px;width:916px;height:3px;z-index:3;
     background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);opacity:.8}
 
@@ -66,6 +69,7 @@
   <div id="bg"></div>
   <svg id="art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920"></svg>
   <div id="archive"><div id="archive-frame"><div id="archive-mat">
+    <canvas id="motion" width="1080" height="1920"></canvas>
     <img id="archive-image" alt="Approved historical or AI reconstruction image">
     <div id="archive-tag">HISTORICAL ARCHIVE</div>
   </div></div></div>
@@ -305,6 +309,77 @@ function buildChunks(words) {
   }));
 }
 
+// Moves a flat caricature: camera moves, breathing, sway, head nod and light flicker.
+const Motion = (() => {
+  const cv = document.getElementById('motion');
+  const gl = cv.getContext('webgl', { preserveDrawingBuffer: true });
+  if (!gl) return { show: () => false, hide() {} };
+  const shader = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, shader(gl.VERTEX_SHADER,
+    'attribute vec2 a; void main(){ gl_Position = vec4(a,0.,1.); }'));
+  gl.attachShader(pr, shader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    uniform sampler2D tex; uniform float t, zoom, alive; uniform vec2 pan;
+    float bell(float x, float w){ return exp(-(x*x)/(w*w)); }
+    void main(){
+      vec2 p = vec2(gl_FragCoord.x, 1920. - gl_FragCoord.y);
+      vec2 c = vec2(540., 1050.);
+      vec2 q = c + (p - c) / zoom + pan;
+      vec2 uv = vec2(q.x / 1080., (q.y - 340.) / 1920.);
+      float body = bell(uv.x - .5, .27) * alive;
+      float h = clamp((.86 - uv.y) / .6, 0., 1.);
+      float a = .045 * sin(t * 2.3) * alive;
+      vec2 neck = vec2(.5, .42);
+      vec2 d = (uv - neck) * vec2(1080., 1920.);
+      float head = bell(uv.x - .5, .22) * bell(uv.y - .28, .13);
+      vec2 r = vec2(cos(a)*d.x - sin(a)*d.y, sin(a)*d.x + cos(a)*d.y);
+      uv += (r - d) / vec2(1080., 1920.) * head;
+      uv.x -= .018 * sin(t * 1.7) * h * h * body;
+      uv.y += (.009 * sin(t * 3.4) + .004 * sin(t * 6.8)) * h * body;
+      vec3 col = texture2D(tex, clamp(uv, 0., 1.)).rgb;
+      col *= 1. + (.07 * sin(t * 2.9) + .03 * sin(t * 11.)) * bell(uv.x - .5, .35);
+      if (uv.y < 0.) col = vec3(0.);
+      gl_FragColor = vec4(col, 1.);
+    }`));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'a');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  const u = n => gl.getUniformLocation(pr, n);
+  const U = { t: u('t'), zoom: u('zoom'), alive: u('alive'), pan: u('pan') };
+  let loaded = null;
+  return {
+    show(sc, si, lt) {
+      if (!sc._img) return false;
+      if (loaded !== sc._img) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, sc._img); loaded = sc._img; }
+      const k = Math.min(1, Math.max(0, lt / sc.dur));
+      const moves = [
+        [1.00 + .16 * k, 0, 0],            // push in
+        [1.14, -55 + 110 * k, 0],          // pan right
+        [1.18 - .16 * k, 0, 0],            // pull out
+        [1.12, 0, 60 - 100 * k],           // rise
+      ];
+      const [zoom, x, y] = moves[si % 4];
+      gl.uniform1f(U.t, lt); gl.uniform1f(U.zoom, zoom); gl.uniform2f(U.pan, x, y);
+      gl.uniform1f(U.alive, sc.media_alive === false ? 0 : 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      cv.style.display = 'block';
+      $('archive-image').style.visibility = 'hidden';
+      return true;
+    },
+    hide() { cv.style.display = 'none'; $('archive-image').style.visibility = 'visible'; },
+  };
+})();
+
 window.initTimeline = async function (tl) {
   TL = tl;
   const th = THEMES[tl.theme] || THEMES.amber;
@@ -321,7 +396,8 @@ window.initTimeline = async function (tl) {
   // Prepare captions and preload approved media before rendering.
   const imageTasks = [];
 
-  tl.scenes.forEach(sc => {
+  tl.scenes.forEach((sc, i) => {
+    sc._i = i;
     sc.chunks = buildChunks(sc.words || []);
     sc.lines = splitHeadline(sc.headline);
 
@@ -331,7 +407,7 @@ window.initTimeline = async function (tl) {
 
       imageTasks.push(
         img.decode()
-          .then(() => { sc._media_ready = true; })
+          .then(() => { sc._media_ready = true; sc._img = img; })
           .catch(() => {
             sc._media_ready = false;
             sc.media_url = '';
@@ -391,7 +467,7 @@ function enterScene(si, sc) {
 
   const maxLen = Math.max(1, ...sc.lines.map(l => l.length));
   hl.style.fontSize = Math.round(
-    clamp(930 / (maxLen * 0.55), 70, 150)
+    clamp(930 / (maxLen * 0.55), 70, 150) * (sc.media_full ? 0.66 : 1)
   ) + 'px';
 
   S.lines = sc.lines.map(text => {
@@ -485,12 +561,15 @@ window.renderFrame = function (t) {
     refs.g[sc.visual].setAttribute('display', 'none');
     archive.style.opacity = op;
 
+    const moving = sc.media_full && Motion.show(sc, sc._i, lt);
+    if (!moving) Motion.hide();
+
     const drift = 1.035 + 0.018 * easeInOut(lt / sc.dur);
 
     $('archive-image').style.transform =
       `scale(${drift}) translate(${Math.sin(lt * 0.18) * 0.35}%, ${Math.cos(lt * 0.15) * 0.35}%)`;
 
-    archive.style.transform =
+    archive.style.transform = moving ? 'none' :
       `translateY(${(1 - easeOut(lt / 0.55)) * 12}px) scale(${0.985 + 0.015 * easeOut(lt / 0.55)})`;
 
     $('archive-accent').style.opacity = 0.45 + 0.25 * pulse;

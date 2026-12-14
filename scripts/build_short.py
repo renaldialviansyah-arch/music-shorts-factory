@@ -3,6 +3,7 @@
 """Music Shorts Factory - script -> narration -> music -> animation -> MP4."""
 
 import argparse
+import base64
 import json
 import re
 import shutil
@@ -77,11 +78,17 @@ def load_episode_images(stem, scene_count):
     """Full-screen pictures: assets/episodes/<episode>/images/scene-01.png (or .jpg)."""
     folder = ROOT / "assets" / "episodes" / stem / "images"
     found = {}
+    # Scenes with objects only can switch off body movement in motion.json: {"still": [4]}
+    options = folder / "motion.json"
+    still = set(json.loads(options.read_text())["still"]) if options.is_file() else set()
     for number in range(1, scene_count + 1):
         for ext in (".png", ".jpg", ".jpeg"):
             path = folder / f"scene-{number:02d}{ext}"
             if path.is_file():
-                found[number] = {"url": path.resolve().as_uri(), "label": "AI ILLUSTRATION", "full": True}
+                kind = "png" if ext == ".png" else "jpeg"
+                data = base64.b64encode(path.read_bytes()).decode()
+                found[number] = {"url": f"data:image/{kind};base64,{data}", "label": "AI ILLUSTRATION",
+                                 "full": True, "alive": number not in still}
                 break
     print(f"  Own pictures found for {len(found)} of {scene_count} scenes.")
     return found
@@ -282,6 +289,7 @@ def run(args):
             "media_url": media_url,
             "media_label": media_label,
             "media_full": isinstance(media_item, dict) and bool(media_item.get("full")),
+            "media_alive": not isinstance(media_item, dict) or media_item.get("alive", True),
 
             "words": word_timings(
                 scene["narration"],

@@ -30,7 +30,8 @@ def render(timeline, audio_path, out_path, template_path, log_path):
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(
-                args=["--force-color-profile=srgb", "--font-render-hinting=none", "--disable-lcd-text"]
+                args=["--force-color-profile=srgb", "--font-render-hinting=none", "--disable-lcd-text",
+                      "--enable-unsafe-swiftshader"]
             )
             page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
             page.on("pageerror", lambda error: print(f"  PAGE ERROR: {error}", flush=True))
