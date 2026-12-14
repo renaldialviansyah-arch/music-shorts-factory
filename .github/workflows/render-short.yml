@@ -7,13 +7,30 @@ on:
       episode_file:
         description: "Script file inside the episodes folder"
         required: true
-        default: "episodes/sample-bohemian-rhapsody.txt"
+        default: "episodes/wish-you-were-here.txt"
         type: string
       voice:
         description: "Generate free English narration"
         required: true
         default: true
         type: boolean
+      voice_engine:
+        description: "Narrator engine"
+        required: true
+        default: "gemini"
+        type: choice
+        options: [gemini, kokoro]
+      gemini_voice:
+        description: "Google voice"
+        required: true
+        default: "Charon"
+        type: choice
+        options: [Charon, Algenib, Orus, Iapetus, Rasalgethi, Kore, Sulafat]
+      voice_style:
+        description: "How to read (empty = calm documentary)"
+        required: false
+        default: ""
+        type: string
       music:
         description: "Generate original background music"
         required: true
@@ -46,6 +63,13 @@ jobs:
           path: .cache/huggingface
           key: kokoro-am-michael-v1
 
+      - name: Keep finished Google voice lines
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/gemini-tts
+          key: gemini-tts-${{ hashFiles(inputs.episode_file) }}-${{ github.run_id }}
+          restore-keys: gemini-tts-${{ hashFiles(inputs.episode_file) }}-
+
       - name: Install FFmpeg, fallback voice and fonts
         run: |
           sudo apt-get update
@@ -65,13 +89,27 @@ jobs:
         run: python scripts/parse_script.py "$EPISODE"
 
       - name: Build the video
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TTS_STYLE: ${{ inputs.voice_style }}
         run: |
           python scripts/build_short.py \
             --episode "$EPISODE" \
             --voice "${{ inputs.voice }}" \
             --music "${{ inputs.music }}" \
+            --engine "${{ inputs.voice_engine }}" \
+            --tts-voice "${{ inputs.gemini_voice }}" \
+            --style "$TTS_STYLE" \
             --out output \
             --media-manifest "$GITHUB_WORKSPACE/media-review/media-manifest.json"
+
+
+      - name: Save Google voice lines (also after a failed run)
+        if: always() && hashFiles('.cache/gemini-tts/*.wav') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/gemini-tts
+          key: gemini-tts-${{ hashFiles(inputs.episode_file) }}-${{ github.run_id }}
 
       - name: Verify the MP4
         run: python scripts/verify_video.py --dir output

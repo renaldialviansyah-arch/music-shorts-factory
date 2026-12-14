@@ -30,6 +30,11 @@
     background:linear-gradient(180deg,rgba(0,0,0,.28),transparent 24%,transparent 68%,rgba(0,0,0,.48))}
   #archive-tag{position:absolute;left:28px;top:28px;padding:10px 16px;border:1px solid rgba(255,255,255,.4);
     border-radius:4px;background:rgba(0,0,0,.72);font:700 18px/1 var(--body);letter-spacing:.22em;color:#fff}
+  #archive.full{left:0;top:0;width:1080px;height:1920px}
+  #archive.full #archive-frame{padding:0;border:0;border-radius:0;box-shadow:none}
+  #archive.full #archive-mat{border:0;border-radius:0}
+  #archive.full #archive-mat::after{background:linear-gradient(180deg,rgba(0,0,0,.72),transparent 28%,transparent 55%,rgba(0,0,0,.82) 75%)}
+  #archive.full #archive-tag{top:auto;bottom:200px;left:50%;transform:translateX(-50%);white-space:nowrap}
   #archive-accent{position:absolute;left:82px;top:1195px;width:916px;height:3px;z-index:3;
     background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);opacity:.8}
 
@@ -368,7 +373,8 @@ function enterScene(si, sc) {
       sc.media_label || 'HISTORICAL ARCHIVE';
 
     archive.style.display = 'block';
-    $('archive-accent').style.display = 'block';
+    archive.classList.toggle('full', Boolean(sc.media_full));
+    $('archive-accent').style.display = sc.media_full ? 'none' : 'block';
   } else {
     archiveImage.removeAttribute('src');
     archiveTag.textContent = 'HISTORICAL ARCHIVE';

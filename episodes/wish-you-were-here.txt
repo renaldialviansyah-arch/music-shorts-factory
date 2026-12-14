@@ -1,0 +1,54 @@
+TITLE: The Friend Pink Floyd Didn't Recognize
+THEME: amber
+MOOD: minor
+CHANNEL: @MusicInMyHead13
+HASHTAGS: #pinkfloyd #musichistory #rockhistory #shorts
+
+---
+VISUAL: spotlight
+KICKER: PINK FLOYD
+HEADLINE: A SONG FOR|A FRIEND
+NARRATION: They wrote this for a friend who was still alive.
+
+---
+VISUAL: vinyl
+KICKER: THE FOUNDER
+HEADLINE: SYD|BARRETT
+NARRATION: Syd Barrett helped start Pink Floyd. He named the band, wrote their first hits, and led them.
+
+---
+VISUAL: waveform
+KICKER: THE DRIFT
+HEADLINE: SLIPPING|AWAY
+NARRATION: Then he began to slip away. He would stand on stage, barely playing.
+
+---
+VISUAL: timeline
+KICKER: THE SPLIT
+HEADLINE: WITHOUT HIM
+YEAR: 1968
+NARRATION: By 1968, the band went on without him.
+
+---
+VISUAL: rings
+KICKER: ABBEY ROAD
+HEADLINE: A STRANGER|WALKS IN
+NARRATION: Seven years later, they were recording a song about him, when a heavy man walked into the studio.
+
+---
+VISUAL: spotlight
+KICKER: JUNE 1975
+HEADLINE: IT WAS SYD
+NARRATION: Shaved head. No eyebrows. At first, no one knew who he was. Then they realized it was Syd.
+
+---
+VISUAL: vinyl
+KICKER: THE GOODBYE
+HEADLINE: ONE LAST|VISIT
+NARRATION: Roger Waters was moved to tears. Syd left that day, and most of them never saw him again.
+
+---
+VISUAL: waveform
+KICKER: MUSIC IN MY HEAD
+HEADLINE: STILL HERE
+NARRATION: Sometimes you miss someone who is still here.

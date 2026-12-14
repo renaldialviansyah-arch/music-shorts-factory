@@ -11,6 +11,7 @@ import traceback
 from pathlib import Path
 
 from parse_script import ScriptError, parse_episode
+import gemini_tts
 import make_audio
 import render_video
 
@@ -70,6 +71,20 @@ def resolve_episode(arg):
         )
 
     return path
+
+
+def load_episode_images(stem, scene_count):
+    """Full-screen pictures: assets/episodes/<episode>/images/scene-01.png (or .jpg)."""
+    folder = ROOT / "assets" / "episodes" / stem / "images"
+    found = {}
+    for number in range(1, scene_count + 1):
+        for ext in (".png", ".jpg", ".jpeg"):
+            path = folder / f"scene-{number:02d}{ext}"
+            if path.is_file():
+                found[number] = {"url": path.resolve().as_uri(), "label": "AI ILLUSTRATION", "full": True}
+                break
+    print(f"  Own pictures found for {len(found)} of {scene_count} scenes.")
+    return found
 
 
 def word_timings(text, start, duration):
@@ -141,10 +156,14 @@ def run(args):
             flush=True
         )
 
-        wavs, engine = make_audio.synthesize_scenes(
-            [s["narration"] for s in scenes],
-            work
-        )
+        texts = [s["narration"] for s in scenes]
+
+        if args.engine == "gemini":
+            # No silent fallback: a failed Google voice stops the run with a clear message.
+            wavs = gemini_tts.synthesize(texts, work, args.tts_voice, args.style)
+            engine = f"gemini-{args.tts_voice}"
+        else:
+            wavs, engine = make_audio.synthesize_scenes(texts, work)
 
         if wavs:
             print(f"  Narration engine: {engine}")
@@ -231,6 +250,10 @@ def run(args):
         len(scenes)
     )
 
+    media_by_scene.update(
+        load_episode_images(episode_path.stem, len(scenes))
+    )
+
     # Build visual timeline.
     cursor = 0.0
     timeline_scenes = []
@@ -258,6 +281,7 @@ def run(args):
             # Empty URL keeps the original SVG visual active.
             "media_url": media_url,
             "media_label": media_label,
+            "media_full": isinstance(media_item, dict) and bool(media_item.get("full")),
 
             "words": word_timings(
                 scene["narration"],
@@ -396,6 +420,10 @@ def main():
         "--voice",
         default="true"
     )
+
+    parser.add_argument("--engine", choices=("gemini", "kokoro"), default="kokoro")
+    parser.add_argument("--tts-voice", default="Charon")
+    parser.add_argument("--style", default="")
 
     parser.add_argument(
         "--music",
